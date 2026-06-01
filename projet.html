@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serre Intelligente — IoT</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=DM+Mono:wght@300;400;500&family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --forest: #0d2818;
+    --deep: #0a1f12;
+    --green: #1a4731;
+    --mid: #2d6a4f;
+    --sage: #52b788;
+    --mint: #95d5b2;
+    --gold: #c9a84c;
+    --gold-light: #e8c97a;
+    --cream: #f5f0e8;
+    --white: #ffffff;
+    --gray: #8a9e90;
+    --muted: #4a6355;
+    --red: #c0392b;
+    --amber: #d4880a;
+    --blue: #1a5276;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--deep);
+    font-family: 'Outfit', sans-serif;
+    overflow: hidden;
+    color: var(--cream);
+  }
+
+  /* ── DECK ── */
+  #deck {
+    width: 100vw; height: 100vh;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(40px) scale(0.98);
+    transition: opacity 0.7s cubic-bezier(.4,0,.2,1), transform 0.7s cubic-bezier(.4,0,.2,1);
+    overflow: hidden;
+  }
+
+  .slide.active {
+    opacity: 1; pointer-events: all;
+    transform: translateY(0) scale(1);
+  }
+
+  .slide.out {
+    opacity: 0;
+    transform: translateY(-30px) scale(1.01);
+  }
+
+  /* ── NAVIGATION ── */
+  #nav {
+    position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+    z-index: 1000;
+    display: flex; align-items: center; gap: 1.2rem;
+    background: rgba(13,40,24,0.85);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(201,168,76,0.25);
+    padding: 0.7rem 1.4rem;
+    border-radius: 100px;
+  }
+
+  #nav button {
+    background: none; border: none; cursor: pointer;
+    color: var(--gold); font-size: 1.1rem; opacity: 0.8;
+    transition: opacity 0.2s, transform 0.2s;
+    width: 2rem; height: 2rem; display: grid; place-items: center;
+  }
+  #nav button:hover { opacity: 1; transform: scale(1.15); }
+
+  #nav-dots {
+    display: flex; gap: 0.45rem; align-items: center;
+  }
+
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--muted); cursor: pointer;
+    transition: all 0.3s;
+  }
+  .dot.active { background: var(--gold); width: 18px; border-radius: 3px; }
+
+  #slide-counter {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; color: var(--gray);
+    letter-spacing: 0.05em; min-width: 2.5rem; text-align: center;
+  }
+
+  /* keyboard hint */
+  #hint {
+    position: fixed; top: 1.2rem; right: 1.5rem; z-index: 999;
+    font-size: 0.65rem; color: var(--muted);
+    font-family: 'DM Mono', monospace; letter-spacing: 0.08em;
+    opacity: 0.6;
+  }
+
+  /* ── SHARED LAYOUT ── */
+  .slide-inner {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    position: relative;
+  }
+
+  /* Botanical noise texture overlay */
+  .slide::after {
+    content: '';
+    position: absolute; inset: 0; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; opacity: 0.4;
+  }
+
+  .content-area {
+    position: relative; z-index: 1;
+    flex: 1; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+
+  /* ── HEADER BAR ── */
+  .slide-header {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 1.4rem 2.5rem 1rem;
+    border-bottom: 1px solid rgba(201,168,76,0.15);
+    flex-shrink: 0;
+  }
+
+  .slide-header .icon-wrap {
+    width: 2.8rem; height: 2.8rem;
+    background: linear-gradient(135deg, var(--mid), var(--sage));
+    border-radius: 10px; display: grid; place-items: center;
+    font-size: 1.2rem; flex-shrink: 0;
+    box-shadow: 0 4px 15px rgba(45,106,79,0.4);
+  }
+
+  .slide-title-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.85rem; font-weight: 600;
+    color: var(--cream); letter-spacing: -0.01em;
+    line-height: 1;
+  }
+
+  .slide-title-text span { color: var(--gold); }
+
+  /* ── FOOTER ── */
+  .slide-footer {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0.6rem 2.5rem;
+    border-top: 1px solid rgba(201,168,76,0.1);
+    background: rgba(10,31,18,0.6);
+    backdrop-filter: blur(10px);
+    z-index: 10;
+  }
+
+  .slide-footer span {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem; color: var(--muted);
+    letter-spacing: 0.06em;
+  }
+
+  .slide-footer .footer-num {
+    color: var(--gold); opacity: 0.7;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: rgba(26,71,49,0.25);
+    border: 1px solid rgba(82,183,136,0.15);
+    border-radius: 12px; padding: 1.2rem 1.4rem;
+    backdrop-filter: blur(8px);
+    transition: transform 0.3s, border-color 0.3s;
+  }
+  .card:hover { border-color: rgba(201,168,76,0.3); transform: translateY(-2px); }
+
+  .card-dark {
+    background: rgba(10,31,18,0.5);
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 12px; padding: 1.2rem 1.4rem;
+  }
+
+  /* ── TAG ── */
+  .tag {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 100px; font-size: 0.65rem; font-weight: 500;
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .tag-green { background: rgba(82,183,136,0.15); color: var(--mint); border: 1px solid rgba(82,183,136,0.3); }
+  .tag-gold { background: rgba(201,168,76,0.12); color: var(--gold-light); border: 1px solid rgba(201,168,76,0.3); }
+  .tag-red { background: rgba(192,57,43,0.15); color: #e8826e; border: 1px solid rgba(192,57,43,0.3); }
+  .tag-amber { background: rgba(212,136,10,0.12); color: #f0b040; border: 1px solid rgba(212,136,10,0.3); }
+
+  /* ── MONO TEXT ── */
+  .mono { font-family: 'DM Mono', monospace; }
+
+  /* ── GOLD LINE ── */
+  .gold-line {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    opacity: 0.4; margin: 0.8rem 0;
+  }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 1 — TITLE                */
+  /* ─────────────────────────────── */
+  #s1 {
+    background: radial-gradient(ellipse at 20% 50%, #1a4731 0%, #0a1f12 60%),
+                radial-gradient(ellipse at 80% 20%, #0d2818 0%, transparent 50%);
+  }
+
+  #s1 .leaf-bg {
+    position: absolute; right: -5vw; top: -5vh;
+    font-size: 55vmin; opacity: 0.04; line-height: 1;
+    pointer-events: none; user-select: none;
+    filter: blur(2px);
+    animation: floatLeaf 8s ease-in-out infinite;
+  }
+
+  @keyframes floatLeaf {
+    0%, 100% { transform: translateY(0) rotate(-5deg); }
+    50% { transform: translateY(-20px) rotate(0deg); }
+  }
+
+  #s1 .title-content {
+    display: flex; flex-direction: column;
+    justify-content: center;
+    height: 100%; padding: 4rem 6rem;
+    position: relative; z-index: 1;
+  }
+
+  #s1 .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; color: var(--sage);
+    letter-spacing: 0.25em; text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    display: flex; align-items: center; gap: 1rem;
+  }
+  #s1 .eyebrow::before {
+    content: ''; display: block;
+    width: 3rem; height: 1px;
+    background: var(--sage); opacity: 0.6;
+  }
+
+  #s1 h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(4rem, 8vw, 7rem);
+    font-weight: 700; line-height: 0.95;
+    letter-spacing: -0.02em;
+    color: var(--cream);
+    margin-bottom: 0.3rem;
+  }
+
+  #s1 h1 em {
+    display: block; font-style: italic;
+    color: var(--gold); font-weight: 300;
+    font-size: 0.6em;
+  }
+
+  #s1 .subtitle {
+    font-size: 1.1rem; color: var(--sage); opacity: 0.8;
+    margin-top: 1.5rem; font-weight: 300;
+    letter-spacing: 0.05em;
+  }
+
+  #s1 .meta-grid {
+    display: flex; gap: 2.5rem; margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid rgba(201,168,76,0.2);
+  }
+
+  #s1 .meta-item { display: flex; flex-direction: column; gap: 0.3rem; }
+  #s1 .meta-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem; text-transform: uppercase;
+    letter-spacing: 0.12em; color: var(--muted);
+  }
+  #s1 .meta-value { font-size: 0.9rem; color: var(--cream); font-weight: 400; }
+
+  #s1 .orbit {
+    position: absolute; right: 8vw; top: 50%; transform: translateY(-50%);
+    width: 22vmin; height: 22vmin; z-index: 1;
+  }
+  #s1 .orbit-ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 1px solid rgba(201,168,76,0.25);
+    animation: spin 20s linear infinite;
+  }
+  #s1 .orbit-ring::after {
+    content: ''; position: absolute; top: -4px; left: 50%;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--gold); margin-left: -4px;
+    box-shadow: 0 0 12px var(--gold);
+  }
+  #s1 .orbit-ring:nth-child(2) { inset: 1.5rem; animation-duration: 15s; animation-direction: reverse; }
+  #s1 .orbit-ring:nth-child(2)::after { background: var(--sage); box-shadow: 0 0 10px var(--sage); top: auto; bottom: -4px; }
+  #s1 .orbit-center {
+    position: absolute; inset: 30%; border-radius: 50%;
+    background: radial-gradient(circle, var(--mid), var(--green));
+    display: grid; place-items: center; font-size: 2rem;
+    box-shadow: 0 0 30px rgba(45,106,79,0.5);
+  }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 2 — SOMMAIRE             */
+  /* ─────────────────────────────── */
+  #s2 { background: var(--forest); }
+
+  .sommaire-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 0.8rem; padding: 1rem 2.5rem 4.5rem;
+    flex: 1;
+  }
+
+  .sommaire-item {
+    background: rgba(26,71,49,0.2);
+    border: 1px solid rgba(82,183,136,0.12);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    display: flex; align-items: center; gap: 1rem;
+    transition: all 0.3s; cursor: default;
+    position: relative; overflow: hidden;
+  }
+  .sommaire-item::before {
+    content: ''; position: absolute;
+    left: 0; top: 0; bottom: 0; width: 3px;
+    background: linear-gradient(180deg, var(--gold), var(--sage));
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .sommaire-item:hover { background: rgba(26,71,49,0.4); transform: translateX(4px); }
+  .sommaire-item:hover::before { opacity: 1; }
+
+  .s-num {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2.2rem; font-weight: 700; color: var(--gold);
+    opacity: 0.4; line-height: 1; min-width: 2.5rem;
+  }
+  .s-icon { font-size: 1.5rem; }
+  .s-text { display: flex; flex-direction: column; gap: 0.2rem; }
+  .s-title { font-weight: 500; font-size: 0.9rem; color: var(--cream); }
+  .s-sub { font-size: 0.72rem; color: var(--gray); }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 3 — INTRO / PROBLEMATIC  */
+  /* ─────────────────────────────── */
+  #s3 { background: linear-gradient(160deg, var(--forest) 0%, #061410 100%); }
+
+  .stats-row {
+    display: flex; gap: 1rem; padding: 0 2.5rem; margin-bottom: 1rem;
+    flex-shrink: 0;
+  }
+
+  .stat-card {
+    flex: 1;
+    background: rgba(10,31,18,0.6);
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 12px; padding: 1.1rem 1.3rem;
+    display: flex; flex-direction: column; gap: 0.3rem;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::after {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--gold), var(--sage));
+  }
+  .stat-val {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2.5rem; font-weight: 700;
+    color: var(--gold); line-height: 1;
+  }
+  .stat-desc { font-size: 0.72rem; color: var(--gray); line-height: 1.4; }
+
+  .two-col {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1rem; padding: 0 2.5rem 4.5rem;
+    flex: 1; min-height: 0;
+  }
+
+  .prob-card {
+    border-radius: 12px; padding: 1.2rem 1.4rem;
+    display: flex; flex-direction: column; gap: 0.7rem;
+    overflow: hidden;
+  }
+  .prob-card.bad {
+    background: rgba(192,57,43,0.08);
+    border: 1px solid rgba(192,57,43,0.2);
+  }
+  .prob-card.good {
+    background: rgba(45,106,79,0.15);
+    border: 1px solid rgba(82,183,136,0.25);
+  }
+  .prob-card h3 {
+    font-size: 0.85rem; font-weight: 600;
+    display: flex; align-items: center; gap: 0.5rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .prob-card.bad h3 { color: #e8826e; }
+  .prob-card.good h3 { color: var(--mint); }
+
+  .prob-list { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+  .prob-list li {
+    font-size: 0.8rem; color: var(--gray); line-height: 1.4;
+    padding-left: 1.2rem; position: relative;
+  }
+  .prob-list li::before {
+    content: ''; position: absolute; left: 0; top: 0.55em;
+    width: 5px; height: 5px; border-radius: 50%;
+  }
+  .bad .prob-list li::before { background: #c0392b; }
+  .good .prob-list li::before { background: var(--sage); }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 4 — DESCRIPTION          */
+  /* ─────────────────────────────── */
+  #s4 { background: var(--forest); }
+
+  .scenario-banner {
+    margin: 0 2.5rem 1rem;
+    background: rgba(201,168,76,0.06);
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 10px;
+    padding: 0.85rem 1.3rem;
+    font-size: 0.8rem; color: var(--cream); line-height: 1.5;
+    display: flex; align-items: center; gap: 0.8rem;
+    flex-shrink: 0;
+  }
+  .scenario-banner .icon { font-size: 1.4rem; flex-shrink: 0; }
+
+  .func-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 0.9rem; padding: 0 2.5rem 4.5rem;
+    flex: 1; min-height: 0;
+  }
+
+  .func-card {
+    background: rgba(10,31,18,0.5);
+    border: 1px solid rgba(82,183,136,0.12);
+    border-radius: 12px;
+    display: flex; flex-direction: column; gap: 0.8rem;
+    overflow: hidden;
+    transition: transform 0.3s, border-color 0.3s;
+  }
+  .func-card:hover { transform: translateY(-4px); border-color: rgba(201,168,76,0.3); }
+
+  .func-card-top {
+    background: linear-gradient(135deg, var(--green), var(--mid));
+    padding: 1.2rem 1.2rem 0.9rem;
+    display: flex; flex-direction: column; gap: 0.5rem;
+  }
+  .func-icon { font-size: 2rem; }
+  .func-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.6rem; color: var(--mint); opacity: 0.7;
+    letter-spacing: 0.12em;
+  }
+  .func-card-body { padding: 0 1.2rem 1.2rem; flex: 1; }
+  .func-card-body h3 { font-size: 0.85rem; font-weight: 600; color: var(--cream); margin-bottom: 0.4rem; }
+  .func-card-body p { font-size: 0.73rem; color: var(--gray); line-height: 1.5; }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 5 — ARCHITECTURE         */
+  /* ─────────────────────────────── */
+  #s5 { background: linear-gradient(160deg, #061410 0%, var(--forest) 100%); }
+
+  .arch-flow {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0; padding: 0.5rem 2.5rem 0;
+    flex-shrink: 0;
+  }
+
+  .arch-node {
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    min-width: 0;
+  }
+  .arch-box {
+    background: rgba(26,71,49,0.35);
+    border: 1px solid rgba(82,183,136,0.25);
+    border-radius: 10px; padding: 0.7rem 1rem;
+    display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+    text-align: center; width: 100%;
+    transition: all 0.3s;
+  }
+  .arch-box:hover { border-color: var(--gold); background: rgba(26,71,49,0.55); }
+
+  .arch-box .a-icon { font-size: 1.5rem; }
+  .arch-box .a-name { font-size: 0.72rem; font-weight: 600; color: var(--cream); }
+  .arch-box .a-sub { font-size: 0.6rem; color: var(--gray); font-family: 'DM Mono', monospace; }
+
+  .arch-arrow {
+    display: flex; flex-direction: column; align-items: center;
+    padding: 0 0.5rem; color: var(--sage); flex-shrink: 0;
+  }
+  .arch-arrow .a-label { font-size: 0.55rem; font-family: 'DM Mono', monospace; color: var(--muted); text-align: center; line-height: 1.3; }
+  .arch-arrow .a-line { font-size: 0.8rem; color: var(--gold); opacity: 0.6; }
+
+  .arch-split {
+    display: flex; flex-direction: column; gap: 0.5rem;
+  }
+
+  .arch-details {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 0.7rem; padding: 0.6rem 2.5rem 4.5rem;
+    flex: 1; min-height: 0;
+  }
+
+  .arch-detail-card {
+    background: rgba(10,31,18,0.4);
+    border: 1px solid rgba(82,183,136,0.1);
+    border-radius: 10px; padding: 0.8rem 1rem;
+    display: flex; flex-direction: column; gap: 0.5rem;
+  }
+  .arch-detail-card h4 {
+    font-size: 0.7rem; font-weight: 600; color: var(--sage);
+    border-bottom: 1px solid rgba(82,183,136,0.15); padding-bottom: 0.4rem;
+    margin-bottom: 0.2rem;
+  }
+  .arch-detail-card p { font-size: 0.67rem; color: var(--gray); line-height: 1.5; }
+  .arch-detail-card code {
+    font-family: 'DM Mono', monospace; font-size: 0.65rem;
+    color: var(--mint); background: rgba(82,183,136,0.08);
+    padding: 0.15rem 0.4rem; border-radius: 4px; display: inline-block; margin-top: 0.2rem;
+  }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 6 — CAPTEURS             */
+  /* ─────────────────────────────── */
+  #s6 { background: var(--forest); }
+
+  .sensor-table-wrap {
+    padding: 0.5rem 2.5rem 4.5rem; flex: 1; overflow: auto;
+  }
+
+  table.sensor-table {
+    width: 100%; border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+
+  .sensor-table thead tr {
+    background: linear-gradient(90deg, var(--green), var(--mid));
+  }
+  .sensor-table thead th {
+    padding: 0.75rem 1rem; text-align: left;
+    font-weight: 500; font-size: 0.68rem; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--mint);
+  }
+
+  .sensor-table tbody tr {
+    border-bottom: 1px solid rgba(82,183,136,0.08);
+    transition: background 0.2s;
+  }
+  .sensor-table tbody tr:hover { background: rgba(82,183,136,0.06); }
+
+  .sensor-table td {
+    padding: 0.75rem 1rem; vertical-align: middle; color: var(--gray);
+  }
+  .sensor-table td:first-child { color: var(--cream); font-weight: 500; }
+  .sensor-table td code {
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+    color: var(--sage); background: rgba(82,183,136,0.1);
+    padding: 0.15rem 0.5rem; border-radius: 4px;
+  }
+  .sensor-table .threshold {
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+  }
+  .threshold.danger { color: #e8826e; }
+  .threshold.warning { color: #f0b040; }
+  .threshold.ok { color: var(--sage); }
+
+  .type-badge {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    padding: 0.2rem 0.6rem; border-radius: 100px;
+    font-size: 0.62rem; font-weight: 500;
+  }
+  .type-sensor { background: rgba(29,82,118,0.3); color: #7bb3d4; border: 1px solid rgba(29,82,118,0.4); }
+  .type-actuator { background: rgba(45,106,79,0.3); color: var(--mint); border: 1px solid rgba(45,106,79,0.4); }
+
+  .wokwi-placeholder {
+    margin: 0 2.5rem; padding: 0.75rem 1.2rem;
+    background: rgba(201,168,76,0.05);
+    border: 1px dashed rgba(201,168,76,0.25);
+    border-radius: 8px; font-size: 0.72rem;
+    color: var(--muted); font-style: italic;
+    display: flex; align-items: center; gap: 0.6rem;
+    flex-shrink: 0; margin-top: 0.5rem;
+  }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 7 — MQTT                 */
+  /* ─────────────────────────────── */
+  #s7 { background: linear-gradient(160deg, var(--forest) 0%, #061410 100%); }
+
+  .mqtt-layout {
+    display: grid; grid-template-columns: 1fr auto 1fr;
+    align-items: center; gap: 1rem;
+    padding: 0.5rem 2.5rem; flex-shrink: 0;
+  }
+
+  .mqtt-node {
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    background: rgba(26,71,49,0.3); border: 1px solid rgba(82,183,136,0.2);
+    border-radius: 12px; padding: 1rem 1.2rem; text-align: center;
+  }
+  .mqtt-node .m-icon { font-size: 1.8rem; }
+  .mqtt-node .m-label { font-weight: 600; font-size: 0.82rem; color: var(--cream); }
+  .mqtt-node .m-sub { font-size: 0.65rem; color: var(--gray); font-family: 'DM Mono', monospace; }
+
+  .mqtt-broker-node {
+    background: linear-gradient(135deg, var(--green), var(--mid));
+    border: 2px solid rgba(201,168,76,0.4);
+    box-shadow: 0 0 30px rgba(45,106,79,0.3);
+  }
+
+  .mqtt-arrows {
+    display: flex; flex-direction: column; gap: 0.5rem; align-items: center;
+  }
+  .mqtt-arrow-row {
+    display: flex; align-items: center; gap: 0.4rem;
+    font-size: 0.6rem; font-family: 'DM Mono', monospace;
+  }
+  .mqtt-arrow-row .m-a-label { color: var(--sage); }
+  .mqtt-arrow-row .m-a-line {
+    color: var(--gold); font-size: 1.2rem; opacity: 0.8;
+  }
+
+  .mqtt-details {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1rem; padding: 0.8rem 2.5rem 4.5rem;
+    flex: 1; min-height: 0;
+  }
+
+  .topic-card {
+    background: rgba(10,31,18,0.5); border: 1px solid rgba(82,183,136,0.15);
+    border-radius: 12px; padding: 1rem 1.2rem;
+  }
+  .topic-card h4 { font-size: 0.78rem; color: var(--sage); margin-bottom: 0.7rem; }
+  .topic-item {
+    display: flex; flex-direction: column; gap: 0.2rem;
+    margin-bottom: 0.7rem; padding-bottom: 0.7rem;
+    border-bottom: 1px solid rgba(82,183,136,0.08);
+  }
+  .topic-item:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .topic-name { font-family: 'DM Mono', monospace; font-size: 0.72rem; color: var(--mint); }
+  .topic-desc { font-size: 0.7rem; color: var(--gray); }
+
+  .json-card {
+    background: rgba(6,20,16,0.8); border: 1px solid rgba(82,183,136,0.2);
+    border-radius: 12px; padding: 1rem 1.2rem;
+  }
+  .json-card h4 { font-size: 0.78rem; color: var(--sage); margin-bottom: 0.7rem; }
+  .json-block {
+    font-family: 'DM Mono', monospace; font-size: 0.75rem;
+    line-height: 1.8; padding: 0.8rem;
+    background: rgba(10,31,18,0.5); border-radius: 8px;
+  }
+  .json-key { color: var(--mint); }
+  .json-val { color: var(--gold-light); }
+  .json-punct { color: var(--muted); }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 8 — NODE-RED             */
+  /* ─────────────────────────────── */
+  #s8 { background: var(--forest); }
+
+  .flow-diagram {
+    padding: 0.5rem 2.5rem 0.5rem; flex-shrink: 0;
+    display: flex; align-items: center; gap: 0.4rem; overflow-x: auto;
+  }
+
+  .flow-node {
+    display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+    flex-shrink: 0;
+  }
+  .flow-box {
+    border-radius: 8px; padding: 0.55rem 0.9rem;
+    font-size: 0.7rem; font-weight: 500; text-align: center;
+    display: flex; flex-direction: column; gap: 0.15rem; min-width: 6rem;
+  }
+  .flow-box .f-icon { font-size: 1.2rem; }
+  .flow-box .f-label { font-size: 0.62rem; color: var(--cream); }
+  .flow-box .f-sub { font-size: 0.58rem; font-family: 'DM Mono', monospace; opacity: 0.7; }
+
+  .fb-input { background: rgba(29,82,118,0.4); border: 1px solid rgba(29,82,118,0.6); }
+  .fb-process { background: rgba(45,106,79,0.4); border: 1px solid rgba(45,106,79,0.6); }
+  .fb-logic { background: rgba(212,136,10,0.25); border: 1px solid rgba(212,136,10,0.5); color: #f0b040; }
+  .fb-output { background: rgba(26,71,49,0.4); border: 1px solid rgba(82,183,136,0.4); }
+  .fb-alert { background: rgba(29,82,118,0.35); border: 1px solid rgba(29,82,118,0.5); }
+
+  .flow-arrow { font-size: 0.8rem; color: var(--gold); opacity: 0.6; flex-shrink: 0; }
+
+  .flow-branch {
+    display: flex; flex-direction: column; gap: 0.4rem;
+    flex-shrink: 0;
+  }
+  .flow-branch-arrow {
+    font-size: 0.58rem; font-family: 'DM Mono', monospace;
+    color: var(--muted); writing-mode: horizontal-tb;
+  }
+
+  .logic-cards {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 0.9rem; padding: 0.4rem 2.5rem 4.5rem;
+    flex: 1; min-height: 0;
+  }
+
+  .logic-rule {
+    background: rgba(10,31,18,0.5); border: 1px solid rgba(82,183,136,0.12);
+    border-radius: 10px; padding: 1rem 1.2rem;
+  }
+  .logic-rule h4 { font-size: 0.75rem; color: var(--sage); margin-bottom: 0.6rem; }
+  .logic-rule .rule-line {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+    padding: 0.45rem 0.7rem; border-radius: 6px;
+    margin-bottom: 0.4rem;
+  }
+  .rule-line.if-line { background: rgba(212,136,10,0.1); color: #f0b040; }
+  .rule-line.then-line { background: rgba(45,106,79,0.15); color: var(--mint); }
+  .rule-line.off-line { background: rgba(192,57,43,0.1); color: #e8826e; }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 9 — TELEGRAM             */
+  /* ─────────────────────────────── */
+  #s9 { background: linear-gradient(160deg, #061410 0%, var(--forest) 100%); }
+
+  .telegram-layout {
+    display: grid; grid-template-columns: auto 1fr;
+    gap: 1.5rem; padding: 0.5rem 2.5rem 4.5rem;
+    flex: 1; min-height: 0; align-items: start;
+  }
+
+  .telegram-phone {
+    width: 220px; flex-shrink: 0;
+    background: #1c1c1e; border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.08);
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+
+  .t-phone-header {
+    background: #2c2c2e; padding: 0.65rem 1rem;
+    display: flex; align-items: center; gap: 0.5rem;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .t-phone-header .t-icon { font-size: 1.3rem; }
+  .t-phone-header .t-title { font-size: 0.72rem; font-weight: 600; color: #fff; }
+  .t-phone-header .t-online { font-size: 0.58rem; color: #4cd964; }
+
+  .t-message {
+    padding: 0.8rem;
+    font-size: 0.7rem; line-height: 1.7;
+    background: #1c1c1e;
+  }
+  .t-msg-bubble {
+    background: #2c2c2e; border-radius: 12px 12px 12px 4px;
+    padding: 0.75rem 0.85rem; font-family: 'DM Mono', monospace;
+    font-size: 0.62rem; line-height: 1.8;
+  }
+  .t-title-line { color: var(--sage); font-weight: 700; font-size: 0.68rem; margin-bottom: 0.3rem; }
+  .t-date-line { color: #555; font-size: 0.58rem; margin-bottom: 0.5rem; }
+  .t-line { color: #ddd; }
+  .t-bar { color: var(--sage); letter-spacing: -0.05em; }
+  .t-danger { color: #c0392b; }
+  .t-warn { color: #f0b040; }
+  .t-ok { color: #4cd964; }
+  .t-advice { color: #89c4ff; font-size: 0.6rem; margin-top: 0.5rem; opacity: 0.9; }
+  .t-timestamp { color: #3a3a3a; font-size: 0.55rem; text-align: right; margin-top: 0.5rem; }
+
+  .alert-types {
+    display: flex; flex-direction: column; gap: 0.7rem;
+    overflow: auto;
+  }
+
+  .alert-card {
+    background: rgba(26,71,49,0.2); border-radius: 10px; padding: 0.9rem 1.1rem;
+    border-left: 3px solid;
+  }
+  .alert-card.danger { border-color: var(--red); }
+  .alert-card.warning { border-color: var(--amber); }
+  .alert-card.info { border-color: var(--blue); }
+
+  .alert-card .a-header {
+    display: flex; align-items: center; gap: 0.5rem;
+    margin-bottom: 0.35rem; font-weight: 600; font-size: 0.8rem;
+  }
+  .alert-card.danger .a-header { color: #e8826e; }
+  .alert-card.warning .a-header { color: #f0b040; }
+  .alert-card.info .a-header { color: #7bb3d4; }
+
+  .alert-card p { font-size: 0.72rem; color: var(--gray); line-height: 1.4; }
+  .alert-card .thresholds { margin-top: 0.4rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 10 — DASHBOARD           */
+  /* ─────────────────────────────── */
+  #s10 { background: var(--forest); }
+
+  .dashboard-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr) 1.5fr;
+    gap: 0.9rem; padding: 0.5rem 2.5rem; flex-shrink: 0;
+  }
+
+  .gauge-card {
+    background: rgba(10,31,18,0.6); border: 1px solid rgba(82,183,136,0.15);
+    border-radius: 12px; padding: 1rem 1.1rem;
+    display: flex; flex-direction: column; gap: 0.5rem;
+    align-items: center; text-align: center;
+  }
+  .gauge-icon { font-size: 1.6rem; }
+  .gauge-label { font-size: 0.68rem; color: var(--gray); }
+  .gauge-val {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2rem; font-weight: 700; color: var(--gold); line-height: 1;
+  }
+  .gauge-unit { font-size: 0.7rem; color: var(--muted); }
+  .gauge-bar-wrap {
+    width: 100%; background: rgba(255,255,255,0.05);
+    border-radius: 100px; height: 5px; overflow: hidden;
+  }
+  .gauge-bar { height: 100%; border-radius: 100px; transition: width 1s ease; }
+
+  .chart-placeholder {
+    background: rgba(10,31,18,0.5); border: 1px solid rgba(82,183,136,0.15);
+    border-radius: 12px; padding: 0.8rem 1rem;
+    display: flex; flex-direction: column; gap: 0.5rem;
+  }
+  .chart-placeholder h4 { font-size: 0.7rem; color: var(--sage); }
+  .chart-svg { flex: 1; min-height: 0; }
+
+  .dash-features {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 0.7rem; padding: 0.7rem 2.5rem 4.5rem;
+    flex: 1; min-height: 0;
+  }
+
+  .dash-feature {
+    background: rgba(26,71,49,0.2); border: 1px solid rgba(82,183,136,0.1);
+    border-radius: 10px; padding: 0.8rem 1rem;
+    display: flex; align-items: center; gap: 0.7rem;
+  }
+  .dash-feature .df-icon { font-size: 1.4rem; flex-shrink: 0; }
+  .dash-feature .df-text { display: flex; flex-direction: column; gap: 0.15rem; }
+  .dash-feature .df-title { font-size: 0.78rem; font-weight: 500; color: var(--cream); }
+  .dash-feature .df-sub { font-size: 0.68rem; color: var(--gray); }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 11 — JUSTIFICATIONS      */
+  /* ─────────────────────────────── */
+  #s11 { background: linear-gradient(160deg, var(--forest) 0%, #061410 100%); }
+
+  .comparison-table-wrap {
+    padding: 0.5rem 2.5rem 0.7rem; flex-shrink: 0;
+    overflow-x: auto;
+  }
+
+  table.comp-table {
+    width: 100%; border-collapse: collapse; font-size: 0.76rem;
+  }
+  .comp-table thead th {
+    padding: 0.6rem 0.9rem; text-align: center; font-size: 0.7rem;
+    font-weight: 600; letter-spacing: 0.05em;
+  }
+  .comp-table thead th:first-child { text-align: left; color: var(--gray); }
+  .comp-table thead .th-good {
+    background: rgba(45,106,79,0.25); color: var(--mint);
+    border-radius: 6px 6px 0 0;
+  }
+  .comp-table thead .th-bad {
+    background: rgba(100,100,100,0.15); color: var(--gray);
+    border-radius: 6px 6px 0 0;
+  }
+
+  .comp-table tbody tr { border-bottom: 1px solid rgba(82,183,136,0.06); }
+  .comp-table tbody td {
+    padding: 0.55rem 0.9rem; color: var(--gray); text-align: center;
+  }
+  .comp-table tbody td:first-child { text-align: left; color: var(--cream); font-size: 0.72rem; }
+  .comp-table .cell-good { color: var(--sage); font-weight: 500; }
+  .comp-table .cell-bad { color: var(--muted); }
+
+  .justif-cards {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 0.9rem; padding: 0 2.5rem 4.5rem;
+    flex: 1; min-height: 0;
+  }
+
+  .justif-card {
+    background: rgba(10,31,18,0.4); border: 1px solid rgba(82,183,136,0.1);
+    border-radius: 10px; padding: 0.9rem 1.1rem;
+  }
+  .justif-card h4 { font-size: 0.75rem; color: var(--sage); margin-bottom: 0.5rem; }
+  .justif-row {
+    display: flex; gap: 0.5rem; margin-bottom: 0.4rem;
+    font-size: 0.7rem; align-items: baseline;
+  }
+  .justif-row .j-label { color: var(--cream); font-weight: 500; min-width: 7rem; flex-shrink: 0; }
+  .justif-row .j-val { color: var(--gray); }
+  .justif-row .j-val.good { color: var(--sage); }
+  .justif-row .j-val.bad { color: var(--muted); }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 12 — DEEP SLEEP          */
+  /* ─────────────────────────────── */
+  #s12 { background: var(--forest); }
+
+  .sleep-timeline-wrap {
+    padding: 0.8rem 2.5rem 0.5rem; flex-shrink: 0;
+  }
+  .sleep-timeline-label { font-size: 0.65rem; color: var(--muted); margin-bottom: 0.5rem; font-family: 'DM Mono', monospace; letter-spacing: 0.08em; }
+  .sleep-timeline {
+    display: flex; border-radius: 8px; overflow: hidden;
+    height: 2.8rem; align-items: stretch;
+  }
+
+  .t-phase {
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; font-size: 0.58rem; font-weight: 600;
+    text-align: center; transition: flex 0.5s;
+  }
+  .t-phase .p-label { line-height: 1.2; }
+  .t-phase .p-dur { font-family: 'DM Mono', monospace; font-size: 0.55rem; opacity: 0.7; }
+  .t-wake { flex: 0.2; background: rgba(201,168,76,0.5); color: var(--forest); }
+  .t-sense { flex: 1; background: rgba(45,106,79,0.6); color: var(--cream); }
+  .t-send { flex: 0.8; background: rgba(82,183,136,0.5); color: var(--forest); }
+  .t-sleep { flex: 9.3; background: rgba(26,71,49,0.8); color: var(--mint); border-left: 2px solid rgba(82,183,136,0.3); }
+
+  .energy-kpis {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 0.9rem; padding: 0.6rem 2.5rem; flex-shrink: 0;
+  }
+
+  .energy-kpi {
+    background: rgba(10,31,18,0.5); border: 1px solid rgba(82,183,136,0.12);
+    border-radius: 12px; padding: 1rem 1.1rem;
+    display: flex; flex-direction: column; gap: 0.3rem;
+    position: relative; overflow: hidden;
+  }
+  .energy-kpi .e-top {
+    height: 2px;
+    position: absolute; top: 0; left: 0; right: 0;
+  }
+  .energy-kpi .e-val {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2.2rem; font-weight: 700; line-height: 1;
+  }
+  .energy-kpi .e-label { font-size: 0.68rem; color: var(--gray); line-height: 1.3; }
+
+  .formula-box {
+    margin: 0 2.5rem 4.5rem;
+    background: rgba(6,20,16,0.7); border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 10px; padding: 0.8rem 1.2rem;
+    display: flex; align-items: center; gap: 1rem;
+    flex-shrink: 0;
+  }
+  .formula-box .f-label { font-size: 0.65rem; color: var(--muted); flex-shrink: 0; }
+  .formula-box code {
+    font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--mint);
+    line-height: 1.8;
+  }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 13 — RÉSULTATS           */
+  /* ─────────────────────────────── */
+  #s13 { background: linear-gradient(160deg, #061410 0%, var(--forest) 100%); }
+
+  .results-kpis {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 0.9rem; padding: 0.5rem 2.5rem 0.8rem; flex-shrink: 0;
+  }
+
+  .result-kpi {
+    background: linear-gradient(135deg, rgba(26,71,49,0.4), rgba(10,31,18,0.6));
+    border: 1px solid rgba(201,168,76,0.2);
+    border-radius: 12px; padding: 0.9rem 1rem;
+    text-align: center;
+  }
+  .result-kpi .rk-val {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2.2rem; font-weight: 700; color: var(--gold); line-height: 1;
+  }
+  .result-kpi .rk-label { font-size: 0.68rem; color: var(--gray); line-height: 1.3; }
+
+  .screenshots-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 0.9rem; padding: 0 2.5rem 4.5rem;
+    flex: 1; min-height: 0;
+  }
+
+  .screenshot-card {
+    background: rgba(10,31,18,0.4); border: 1px solid rgba(82,183,136,0.12);
+    border-radius: 12px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .screenshot-card .sc-header {
+    background: rgba(26,71,49,0.5); padding: 0.6rem 1rem;
+    font-size: 0.75rem; font-weight: 600; color: var(--sage);
+    border-bottom: 1px solid rgba(82,183,136,0.1);
+    display: flex; align-items: center; gap: 0.4rem;
+  }
+  .screenshot-card .sc-body {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    background: repeating-linear-gradient(
+      45deg, rgba(26,71,49,0.05), rgba(26,71,49,0.05) 10px,
+      transparent 10px, transparent 20px
+    );
+    padding: 1rem; text-align: center;
+    border: 2px dashed rgba(82,183,136,0.15); margin: 0.7rem;
+    border-radius: 8px;
+  }
+  .sc-body p { font-size: 0.72rem; color: var(--muted); font-style: italic; line-height: 1.5; }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 14 — LIMITES             */
+  /* ─────────────────────────────── */
+  #s14 { background: var(--forest); }
+
+  .limits-layout {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1.2rem; padding: 0.5rem 2.5rem 4.5rem;
+    flex: 1; min-height: 0;
+  }
+
+  .limits-panel {
+    border-radius: 12px; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+
+  .panel-header {
+    padding: 0.9rem 1.2rem;
+    display: flex; align-items: center; gap: 0.6rem;
+    font-weight: 600; font-size: 0.85rem;
+  }
+  .panel-header.bad { background: rgba(192,57,43,0.2); color: #e8826e; border-bottom: 1px solid rgba(192,57,43,0.2); }
+  .panel-header.good { background: rgba(45,106,79,0.25); color: var(--mint); border-bottom: 1px solid rgba(45,106,79,0.2); }
+
+  .panel-body { flex: 1; display: flex; flex-direction: column; gap: 0; overflow: auto; }
+
+  .limit-item {
+    padding: 0.8rem 1.2rem;
+    border-bottom: 1px solid rgba(82,183,136,0.06);
+    display: flex; flex-direction: column; gap: 0.2rem;
+    background: rgba(10,31,18,0.3);
+  }
+  .limit-item:hover { background: rgba(26,71,49,0.2); }
+  .limit-item .l-title { font-size: 0.78rem; font-weight: 600; display: flex; align-items: center; gap: 0.4rem; }
+  .limit-item .l-desc { font-size: 0.7rem; color: var(--muted); }
+
+  .limits-panel.bad .limit-item .l-title { color: #e8826e; }
+  .limits-panel.good .limit-item .l-title { color: var(--mint); }
+
+  /* ─────────────────────────────── */
+  /* SLIDE 15 — CONCLUSION          */
+  /* ─────────────────────────────── */
+  #s15 {
+    background: radial-gradient(ellipse at 30% 60%, #1a4731 0%, #0a1f12 50%),
+                radial-gradient(ellipse at 80% 30%, #0d2818 0%, transparent 60%);
+  }
+
+  #s15 .conc-inner {
+    height: 100%; display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding: 3rem 5rem; gap: 2rem; position: relative; z-index: 1;
+  }
+
+  #s15 .conc-eyebrow {
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+    color: var(--sage); letter-spacing: 0.2em; text-transform: uppercase;
+    display: flex; align-items: center; gap: 1rem;
+  }
+  #s15 .conc-eyebrow::before, #s15 .conc-eyebrow::after {
+    content: ''; display: block; height: 1px; width: 4rem;
+    background: linear-gradient(90deg, transparent, var(--gold));
+  }
+  #s15 .conc-eyebrow::after { background: linear-gradient(90deg, var(--gold), transparent); }
+
+  #s15 .conc-quote {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(1.2rem, 2.5vw, 1.6rem);
+    font-weight: 300; font-style: italic;
+    color: var(--cream); text-align: center; line-height: 1.6;
+    max-width: 700px;
+  }
+  #s15 .conc-quote span { color: var(--gold); font-weight: 600; font-style: normal; }
+
+  #s15 .summary-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 0.7rem; width: 100%; max-width: 900px;
+  }
+
+  #s15 .summary-item {
+    background: rgba(26,71,49,0.2); border: 1px solid rgba(82,183,136,0.15);
+    border-radius: 10px; padding: 0.9rem 1.1rem;
+    display: flex; gap: 0.7rem; align-items: flex-start;
+  }
+  #s15 .summary-item .si-icon { font-size: 1.3rem; flex-shrink: 0; }
+  #s15 .summary-item .si-text { display: flex; flex-direction: column; gap: 0.15rem; }
+  #s15 .summary-item .si-title { font-size: 0.78rem; font-weight: 600; color: var(--cream); }
+  #s15 .summary-item .si-sub { font-size: 0.68rem; color: var(--gray); line-height: 1.4; }
+
+  #s15 .thanks {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.4rem; color: var(--sage); font-weight: 300;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── ANIMATIONS ── */
+  .slide.active .card,
+  .slide.active .func-card,
+  .slide.active .sommaire-item,
+  .slide.active .prob-card,
+  .slide.active .arch-box,
+  .slide.active .gauge-card,
+  .slide.active .limit-item,
+  .slide.active .result-kpi,
+  .slide.active .energy-kpi,
+  .slide.active .summary-item {
+    animation: fadeUp 0.5s both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .slide.active .sommaire-item:nth-child(1) { animation-delay: 0.05s; }
+  .slide.active .sommaire-item:nth-child(2) { animation-delay: 0.1s; }
+  .slide.active .sommaire-item:nth-child(3) { animation-delay: 0.15s; }
+  .slide.active .sommaire-item:nth-child(4) { animation-delay: 0.2s; }
+  .slide.active .sommaire-item:nth-child(5) { animation-delay: 0.25s; }
+  .slide.active .sommaire-item:nth-child(6) { animation-delay: 0.3s; }
+
+  .slide.active .func-card:nth-child(1) { animation-delay: 0.05s; }
+  .slide.active .func-card:nth-child(2) { animation-delay: 0.12s; }
+  .slide.active .func-card:nth-child(3) { animation-delay: 0.19s; }
+  .slide.active .func-card:nth-child(4) { animation-delay: 0.26s; }
+
+  .slide.active .result-kpi:nth-child(1) { animation-delay: 0.05s; }
+  .slide.active .result-kpi:nth-child(2) { animation-delay: 0.1s; }
+  .slide.active .result-kpi:nth-child(3) { animation-delay: 0.15s; }
+  .slide.active .result-kpi:nth-child(4) { animation-delay: 0.2s; }
+
+  .slide.active .energy-kpi:nth-child(1) { animation-delay: 0.05s; }
+  .slide.active .energy-kpi:nth-child(2) { animation-delay: 0.12s; }
+  .slide.active .energy-kpi:nth-child(3) { animation-delay: 0.19s; }
+  .slide.active .energy-kpi:nth-child(4) { animation-delay: 0.26s; }
+
+  /* progress line */
+  #progress {
+    position: fixed; top: 0; left: 0; height: 2px; z-index: 2000;
+    background: linear-gradient(90deg, var(--gold), var(--sage));
+    transition: width 0.4s ease;
+    box-shadow: 0 0 8px var(--gold);
+  }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<div id="hint">← → ou touches clavier</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 1 — TITLE                          -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s1">
+  <div class="leaf-bg">🌿</div>
+  <div class="orbit">
+    <div class="orbit-ring"></div>
+    <div class="orbit-ring"></div>
+    <div class="orbit-center">🌱</div>
+  </div>
+  <div class="title-content">
+    <div class="eyebrow">Internet des Objets — Module IoT</div>
+    <h1>Serre<br>Intelligente<em>Agriculture Intelligente</em></h1>
+    <p class="subtitle">Système IoT complet de surveillance et d'automatisation agricole</p>
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">Étudiants</span>
+        <span class="meta-value">Soulaymane SABBAH<br>Rim ELOUEDRHIRI</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Professeur</span>
+        <span class="meta-value">Pr. BALBOUL YOUNES</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Date</span>
+        <span class="meta-value">24 / 04 / 2026</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Durée</span>
+        <span class="meta-value">20 min + 10-20 min Q&A</span>
+      </div>
+    </div>
+  </div>
+  <div class="slide-footer">
+    <span>Serre Intelligente — IoT</span>
+    <span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span>
+    <span class="footer-num mono">01 / 15</span>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 2 — SOMMAIRE                        -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s2">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">📋</div>
+        <div class="slide-title-text">Sommaire</div>
+      </div>
+      <div class="sommaire-grid">
+        <div class="sommaire-item"><span class="s-num">01</span><span class="s-icon">💡</span><div class="s-text"><div class="s-title">Introduction & Problématique</div><div class="s-sub">Contexte, enjeux, objectifs mesurables</div></div></div>
+        <div class="sommaire-item"><span class="s-num">02</span><span class="s-icon">🌱</span><div class="s-text"><div class="s-title">Description du Projet</div><div class="s-sub">Scénario d'usage, fonctionnalités</div></div></div>
+        <div class="sommaire-item"><span class="s-num">03</span><span class="s-icon">🏗️</span><div class="s-text"><div class="s-title">Architecture & Technologies</div><div class="s-sub">ESP32, MQTT, Node-RED, HiveMQ</div></div></div>
+        <div class="sommaire-item"><span class="s-num">04</span><span class="s-icon">⚙️</span><div class="s-text"><div class="s-title">Implémentation Technique</div><div class="s-sub">Capteurs, flows, alertes, dashboard</div></div></div>
+        <div class="sommaire-item"><span class="s-num">05</span><span class="s-icon">🔬</span><div class="s-text"><div class="s-title">Justifications & Optimisations</div><div class="s-sub">Choix techniques, deep sleep ESP32</div></div></div>
+        <div class="sommaire-item"><span class="s-num">06</span><span class="s-icon">📊</span><div class="s-text"><div class="s-title">Résultats, Limites & Conclusion</div><div class="s-sub">Démonstration, améliorations futures</div></div></div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">02 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 3 — INTRODUCTION                    -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s3">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">💡</div>
+        <div class="slide-title-text">Introduction & <span>Problématique</span></div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-val">70%</div><div class="stat-desc">de l'eau mondiale utilisée en agriculture — souvent gaspillée</div></div>
+        <div class="stat-card"><div class="stat-val">30%</div><div class="stat-desc">des récoltes perdues faute de suivi adapté et réactif</div></div>
+        <div class="stat-card"><div class="stat-val">3×</div><div class="stat-desc">plus de rendement avec l'agriculture de précision et IoT</div></div>
+        <div class="stat-card"><div class="stat-val">5s</div><div class="stat-desc">fréquence d'acquisition de notre système de surveillance</div></div>
+      </div>
+      <div class="two-col">
+        <div class="prob-card bad">
+          <h3><span>⚠️</span> Sans IoT — L'agriculture traditionnelle</h3>
+          <ul class="prob-list">
+            <li>Surveillance manuelle : coûteuse, imprécise, discontinue</li>
+            <li>Arrosage par intuition : gaspillage ou manque d'eau</li>
+            <li>Réaction tardive aux maladies et températures extrêmes</li>
+            <li>Aucune traçabilité ni historique des conditions</li>
+            <li>Impossible à gérer à distance ou de nuit</li>
+          </ul>
+        </div>
+        <div class="prob-card good">
+          <h3><span>✅</span> Notre solution IoT — Serre Intelligente</h3>
+          <ul class="prob-list">
+            <li>Surveillance continue 24h/24 via capteurs automatisés</li>
+            <li>Irrigation déclenchée automatiquement selon humidité sol</li>
+            <li>Alertes Telegram instantanées sur dépassement de seuils</li>
+            <li>Dashboard temps réel : jauges visuelles + graphe évolution</li>
+            <li>Gestion autonome locale si connexion perdue (deep sleep)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">03 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 4 — DESCRIPTION                     -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s4">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">🌱</div>
+        <div class="slide-title-text">Description du <span>Projet</span></div>
+      </div>
+      <div class="scenario-banner">
+        <span class="icon">🏡</span>
+        <span><strong>Scénario :</strong> Une serre agricole de 200 m² cultivant des tomates et poivrons nécessite un suivi automatisé de l'irrigation, la température et l'humidité — 24h/24, sans intervention humaine constante.</span>
+      </div>
+      <div class="func-grid">
+        <div class="func-card">
+          <div class="func-card-top">
+            <span class="func-icon">📡</span>
+            <span class="func-num">FONCTION 01</span>
+          </div>
+          <div class="func-card-body">
+            <h3>Acquisition Capteurs</h3>
+            <p>DHT22, Hygromètre sol, LDR — Lecture toutes les 5 secondes en continu via ESP32 sur Wokwi (MicroPython)</p>
+          </div>
+        </div>
+        <div class="func-card">
+          <div class="func-card-top">
+            <span class="func-icon">💧</span>
+            <span class="func-num">FONCTION 02</span>
+          </div>
+          <div class="func-card-body">
+            <h3>Irrigation Automatique</h3>
+            <p>Pompe ON si sol &lt; 25% · Pompe OFF si sol &gt; 60% — Commandé par Node-RED via MQTT sans intervention humaine</p>
+          </div>
+        </div>
+        <div class="func-card">
+          <div class="func-card-top">
+            <span class="func-icon">📱</span>
+            <span class="func-num">FONCTION 03</span>
+          </div>
+          <div class="func-card-body">
+            <h3>Alertes Telegram</h3>
+            <p>Messages détaillés avec barres visuelles, niveaux de danger 🟢🟡🔴 et conseils automatiques sur dépassement de seuils</p>
+          </div>
+        </div>
+        <div class="func-card">
+          <div class="func-card-top">
+            <span class="func-icon">📊</span>
+            <span class="func-num">FONCTION 04</span>
+          </div>
+          <div class="func-card-body">
+            <h3>Dashboard Temps Réel</h3>
+            <p>3 jauges colorées + graphe d'évolution temporelle — Node-RED Dashboard v2 mis à jour toutes les 5 secondes</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">04 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 5 — ARCHITECTURE                    -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s5">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">🏗️</div>
+        <div class="slide-title-text">Architecture <span>Globale</span> du Système</div>
+      </div>
+      <div class="arch-flow">
+        <div class="arch-node" style="flex:1.2">
+          <div class="arch-box" style="background:rgba(10,31,18,0.7);border-color:rgba(201,168,76,0.3);">
+            <span class="a-icon">🔌</span>
+            <span class="a-name">ESP32 (Wokwi)</span>
+            <span class="a-sub">MicroPython</span>
+            <div style="display:flex;gap:0.3rem;margin-top:0.4rem;flex-wrap:wrap;justify-content:center">
+              <span class="tag tag-green" style="font-size:0.55rem">DHT22</span>
+              <span class="tag tag-green" style="font-size:0.55rem">Sol</span>
+              <span class="tag tag-green" style="font-size:0.55rem">LDR</span>
+            </div>
+          </div>
+        </div>
+        <div class="arch-arrow">
+          <span class="a-label">Wi-Fi<br>MQTT PUB</span>
+          <span class="a-line">──▶</span>
+        </div>
+        <div class="arch-node" style="flex:1.2">
+          <div class="arch-box" style="background:linear-gradient(135deg,rgba(26,71,49,0.5),rgba(45,106,79,0.3));border-color:rgba(82,183,136,0.4);">
+            <span class="a-icon">☁️</span>
+            <span class="a-name">HiveMQ Cloud</span>
+            <span class="a-sub">broker.hivemq.com:1883</span>
+          </div>
+        </div>
+        <div class="arch-arrow">
+          <span class="a-label">TCP<br>MQTT SUB</span>
+          <span class="a-line">──▶</span>
+        </div>
+        <div class="arch-node" style="flex:1.2">
+          <div class="arch-box" style="background:rgba(45,106,79,0.3);border-color:rgba(82,183,136,0.35);">
+            <span class="a-icon">🔴</span>
+            <span class="a-name">Node-RED</span>
+            <span class="a-sub">Flows & Logique</span>
+          </div>
+        </div>
+        <div class="arch-arrow" style="flex-direction:column;gap:0.2rem">
+          <span class="a-line" style="transform:rotate(25deg)">──▶</span>
+          <span class="a-line" style="transform:rotate(-25deg)">──▶</span>
+        </div>
+        <div class="arch-split">
+          <div class="arch-node">
+            <div class="arch-box" style="border-color:rgba(29,82,118,0.5)">
+              <span class="a-icon">✈️</span>
+              <span class="a-name">Telegram Bot</span>
+              <span class="a-sub">HTTP API</span>
+            </div>
+          </div>
+          <div class="arch-node">
+            <div class="arch-box" style="border-color:rgba(201,168,76,0.35)">
+              <span class="a-icon">📊</span>
+              <span class="a-name">Dashboard v2</span>
+              <span class="a-sub">WebSocket</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="arch-details">
+        <div class="arch-detail-card">
+          <h4>📡 Capteurs</h4>
+          <p>DHT22 · Hygromètre · LDR — Lecture toutes les 5s</p>
+          <code>GPIO 15, 34, 35</code>
+        </div>
+        <div class="arch-detail-card">
+          <h4>📤 Topic PUBLISH</h4>
+          <p>Données JSON envoyées vers le broker</p>
+          <code>ferme/serre1/data</code>
+        </div>
+        <div class="arch-detail-card">
+          <h4>📥 Topic SUBSCRIBE</h4>
+          <p>Commandes actionneurs reçues</p>
+          <code>ferme/serre1/commande</code>
+        </div>
+        <div class="arch-detail-card">
+          <h4>⚡ Actionneurs</h4>
+          <p>Relais pompe irrigation + LED alerte</p>
+          <code>GPIO 26, 27</code>
+        </div>
+        <div class="arch-detail-card">
+          <h4>🔋 Mode autonome</h4>
+          <p>Deep sleep si connexion perdue — 95% d'économie</p>
+          <code>~2s actif / 30s</code>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">05 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 6 — CAPTEURS                        -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s6">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">🔌</div>
+        <div class="slide-title-text">Capteurs, Actionneurs & <span>Câblage</span></div>
+      </div>
+      <div class="sensor-table-wrap">
+        <table class="sensor-table">
+          <thead>
+            <tr>
+              <th>Composant</th>
+              <th>GPIO</th>
+              <th>Type</th>
+              <th>Rôle</th>
+              <th>Seuil d'alerte</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>🌡️ DHT22</td>
+              <td><code>GPIO 15</code></td>
+              <td><span class="type-badge type-sensor">Capteur</span></td>
+              <td>Température & Humidité air</td>
+              <td class="threshold danger">T &gt; 35°C / T &lt; 5°C — H &lt; 30%</td>
+            </tr>
+            <tr>
+              <td>💧 Hygromètre Sol</td>
+              <td><code>GPIO 34 (ADC)</code></td>
+              <td><span class="type-badge type-sensor">Capteur</span></td>
+              <td>Humidité du sol (0–100%)</td>
+              <td class="threshold danger">&lt; 20% → alerte · &lt; 25% → pompe ON</td>
+            </tr>
+            <tr>
+              <td>☀️ LDR</td>
+              <td><code>GPIO 35 (ADC)</code></td>
+              <td><span class="type-badge type-sensor">Capteur</span></td>
+              <td>Luminosité ambiante</td>
+              <td class="threshold warning">&lt; 200 lux → manque de lumière</td>
+            </tr>
+            <tr>
+              <td>⚡ Relais Pompe</td>
+              <td><code>GPIO 26</code></td>
+              <td><span class="type-badge type-actuator">Actionneur</span></td>
+              <td>Contrôle système d'irrigation</td>
+              <td class="threshold ok">ON &lt; 25% · OFF &gt; 60% humidité</td>
+            </tr>
+            <tr>
+              <td>🔴 LED Alerte</td>
+              <td><code>GPIO 27</code></td>
+              <td><span class="type-badge type-actuator">Actionneur</span></td>
+              <td>Signal visuel d'alerte locale</td>
+              <td class="threshold danger">Active lors d'un dépassement seuil</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="wokwi-placeholder">
+        <span>📐</span>
+        <span>[ Insérer ici le screenshot du schéma de câblage Wokwi — ESP32 + DHT22 + Hygromètre + LDR + Relais + LED ]</span>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">06 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 7 — MQTT                            -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s7">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">📡</div>
+        <div class="slide-title-text">Protocole <span>MQTT</span> — Communication IoT</div>
+      </div>
+      <div class="mqtt-layout">
+        <div class="mqtt-node">
+          <span class="m-icon">🔌</span>
+          <span class="m-label">PUBLISHER</span>
+          <span class="m-sub">ESP32 — Wokwi</span>
+          <span class="tag tag-green" style="margin-top:0.3rem">Toutes les 5s</span>
+        </div>
+        <div class="mqtt-arrows">
+          <div class="mqtt-arrow-row">
+            <span class="m-a-label">PUBLISH · ferme/serre1/data</span>
+            <span class="m-a-line">⟶</span>
+          </div>
+          <div class="mqtt-node mqtt-broker-node" style="width:100%">
+            <span class="m-icon">☁️</span>
+            <span class="m-label">HiveMQ BROKER</span>
+            <span class="m-sub">broker.hivemq.com · Port 1883</span>
+            <span class="m-sub" style="margin-top:0.2rem">MQTT 3.1 & 5.0</span>
+          </div>
+          <div class="mqtt-arrow-row">
+            <span class="m-a-line">⟶</span>
+            <span class="m-a-label">SUBSCRIBE · ferme/serre1/commande</span>
+          </div>
+        </div>
+        <div class="mqtt-node">
+          <span class="m-icon">🔴</span>
+          <span class="m-label">SUBSCRIBER</span>
+          <span class="m-sub">Node-RED</span>
+          <span class="tag tag-gold" style="margin-top:0.3rem">Analyse & Action</span>
+        </div>
+      </div>
+      <div class="mqtt-details">
+        <div class="topic-card">
+          <h4>📂 Topics MQTT utilisés</h4>
+          <div class="topic-item">
+            <span class="topic-name">ferme/serre1/data</span>
+            <span class="topic-desc">ESP32 → HiveMQ · Toutes les 5 secondes · Données JSON capteurs</span>
+          </div>
+          <div class="topic-item">
+            <span class="topic-name">ferme/serre1/commande</span>
+            <span class="topic-desc">Node-RED → ESP32 · Commande actionneurs · Valeurs : ON / OFF</span>
+          </div>
+          <div style="margin-top:0.5rem">
+            <span class="tag tag-green">QoS 0</span>&nbsp;
+            <span class="tag tag-gold">Retain: false</span>&nbsp;
+            <span class="tag tag-amber">Async</span>
+          </div>
+        </div>
+        <div class="json-card">
+          <h4>📦 Payload JSON envoyé</h4>
+          <div class="json-block">
+            <div><span class="json-punct">{</span></div>
+            <div>&nbsp;&nbsp;<span class="json-key">"temp"</span><span class="json-punct">:</span> <span class="json-val">27.4</span><span class="json-punct">,</span></div>
+            <div>&nbsp;&nbsp;<span class="json-key">"humidity"</span><span class="json-punct">:</span> <span class="json-val">62.1</span><span class="json-punct">,</span></div>
+            <div>&nbsp;&nbsp;<span class="json-key">"soil"</span><span class="json-punct">:</span> <span class="json-val">35</span><span class="json-punct">,</span></div>
+            <div>&nbsp;&nbsp;<span class="json-key">"light"</span><span class="json-punct">:</span> <span class="json-val">850</span><span class="json-punct">,</span></div>
+            <div>&nbsp;&nbsp;<span class="json-key">"timestamp"</span><span class="json-punct">:</span> <span class="json-val">"2026-04-24T14:35:22"</span></div>
+            <div><span class="json-punct">}</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">07 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 8 — NODE-RED                        -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s8">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">🔴</div>
+        <div class="slide-title-text">Node-RED — <span>Logique & Flows</span></div>
+      </div>
+      <div class="flow-diagram">
+        <div class="flow-node">
+          <div class="flow-box fb-input">
+            <span class="f-icon">📥</span>
+            <span class="f-label">mqtt in</span>
+            <span class="f-sub">ferme/serre1/data</span>
+          </div>
+        </div>
+        <span class="flow-arrow">▶</span>
+        <div class="flow-node">
+          <div class="flow-box fb-process">
+            <span class="f-icon">🔄</span>
+            <span class="f-label">JSON Parse</span>
+            <span class="f-sub">Décodage payload</span>
+          </div>
+        </div>
+        <span class="flow-arrow">▶</span>
+        <div class="flow-node">
+          <div class="flow-box fb-logic">
+            <span class="f-icon">🔀</span>
+            <span class="f-label">Switch · Analyse</span>
+            <span class="f-sub">Seuils & conditions</span>
+          </div>
+        </div>
+        <span class="flow-arrow">▶</span>
+        <div class="flow-branch">
+          <div class="flow-node">
+            <div class="flow-box fb-output">
+              <span class="f-icon">💧</span>
+              <span class="f-label">mqtt out</span>
+              <span class="f-sub">Pompe ON/OFF</span>
+            </div>
+          </div>
+          <div class="flow-node">
+            <div class="flow-box fb-alert">
+              <span class="f-icon">✈️</span>
+              <span class="f-label">http request</span>
+              <span class="f-sub">Telegram API</span>
+            </div>
+          </div>
+          <div class="flow-node">
+            <div class="flow-box fb-output" style="border-color:rgba(201,168,76,0.4)">
+              <span class="f-icon">📊</span>
+              <span class="f-label">ui gauge</span>
+              <span class="f-sub">Dashboard update</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="logic-cards">
+        <div class="logic-rule">
+          <h4>💧 Logique Irrigation Automatique</h4>
+          <div class="rule-line if-line">IF &nbsp;humidité_sol &lt; 25%</div>
+          <div class="rule-line then-line">THEN &nbsp;PUBLISH 'ON' → ferme/serre1/commande</div>
+          <div style="height:0.5rem"></div>
+          <div class="rule-line if-line">IF &nbsp;humidité_sol &gt; 60%</div>
+          <div class="rule-line off-line">THEN &nbsp;PUBLISH 'OFF' → ferme/serre1/commande</div>
+        </div>
+        <div class="logic-rule">
+          <h4>🔔 Conditions d'Alerte Telegram</h4>
+          <div class="rule-line if-line">IF &nbsp;temp &gt; 35°C &nbsp;OR &nbsp;temp &lt; 5°C</div>
+          <div class="rule-line off-line">THEN &nbsp;Alerte température critique</div>
+          <div style="height:0.5rem"></div>
+          <div class="rule-line if-line">IF &nbsp;soil &lt; 20% &nbsp;OR &nbsp;humidity &lt; 30%</div>
+          <div class="rule-line off-line">THEN &nbsp;Alerte sécheresse</div>
+        </div>
+      </div>
+      <div class="wokwi-placeholder" style="margin:0 2.5rem 0.5rem">
+        <span>📸</span><span>[ Insérer ici le screenshot du flow Node-RED ]</span>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">08 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 9 — TELEGRAM                        -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s9">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">✈️</div>
+        <div class="slide-title-text">Alertes <span>Telegram</span> — Notifications Intelligentes</div>
+      </div>
+      <div class="telegram-layout">
+        <div class="telegram-phone">
+          <div class="t-phone-header">
+            <span class="t-icon">🌱</span>
+            <div><div class="t-title">Serre Bot</div><div class="t-online">● en ligne</div></div>
+          </div>
+          <div class="t-message">
+            <div class="t-msg-bubble">
+              <div class="t-title-line">🌱 SERRE — Rapport Automatique</div>
+              <div class="t-date-line">📅 24/04/2026 · 14:35:22</div>
+              <div class="t-line">🌡️ Température : <strong style="color:#e8826e">37.2°C</strong></div>
+              <div class="t-bar t-danger">█████████░░ 🔴</div>
+              <div class="t-line">💧 Humidité air : <strong style="color:#f0b040">28%</strong></div>
+              <div class="t-bar t-warn">██████░░░░░ 🟡</div>
+              <div class="t-line">🌱 Humidité sol : <strong style="color:#e8826e">18%</strong></div>
+              <div class="t-bar t-danger">████░░░░░░░ 🔴</div>
+              <div class="t-line">☀️ Luminosité : <strong style="color:#4cd964">920 lux</strong></div>
+              <div class="t-bar t-ok">████████████ 🟢</div>
+              <div class="t-advice">💡 Activer ventilation + irrigation urgente. Température critique détectée.</div>
+              <div class="t-timestamp">14:35:22 ✓✓</div>
+            </div>
+          </div>
+        </div>
+        <div class="alert-types">
+          <div class="alert-card danger">
+            <div class="a-header"><span>🌡️</span> Alerte Température Critique</div>
+            <p>Déclenché quand la température sort de la plage optimale de culture. Risque de brûlure ou gel végétal.</p>
+            <div class="thresholds">
+              <span class="tag tag-red">T &gt; 35°C · DANGER</span>
+              <span class="tag tag-red">T &lt; 5°C · GEL</span>
+            </div>
+          </div>
+          <div class="alert-card warning">
+            <div class="a-header"><span>💧</span> Alerte Humidité Sol Critique</div>
+            <p>Détection de sécheresse du sol avant que les plantes ne soient endommagées. Pompe activée automatiquement.</p>
+            <div class="thresholds">
+              <span class="tag tag-amber">Sol &lt; 20% · ALERTE</span>
+              <span class="tag tag-amber">Sol &lt; 25% · POMPE ON</span>
+            </div>
+          </div>
+          <div class="alert-card info">
+            <div class="a-header"><span>🌬️</span> Alerte Humidité Air</div>
+            <p>Air trop sec : risque de déshydratation et développement de maladies fongiques sur les cultures.</p>
+            <div class="thresholds">
+              <span class="tag tag-green">H &lt; 30% · ATTENTION</span>
+            </div>
+          </div>
+          <div class="alert-card" style="border-color:var(--sage)">
+            <div class="a-header" style="color:var(--mint)"><span>🤖</span> Contenu intelligent du message</div>
+            <p>Valeurs actuelles · Barres visuelles · Niveaux 🟢🟡🔴 · Conseils automatiques contextuels · Horodatage précis</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">09 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 10 — DASHBOARD                      -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s10">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">📊</div>
+        <div class="slide-title-text">Dashboard <span>Temps Réel</span> — Node-RED v2</div>
+      </div>
+      <div class="dashboard-grid">
+        <div class="gauge-card">
+          <span class="gauge-icon">🌡️</span>
+          <span class="gauge-label">Température</span>
+          <span class="gauge-val">27.4</span>
+          <span class="gauge-unit">°C / 40°C max</span>
+          <div class="gauge-bar-wrap"><div class="gauge-bar" style="width:68%;background:linear-gradient(90deg,var(--sage),var(--gold))"></div></div>
+          <span class="tag tag-green">NORMAL</span>
+        </div>
+        <div class="gauge-card">
+          <span class="gauge-icon">💧</span>
+          <span class="gauge-label">Humidité Sol</span>
+          <span class="gauge-val">35</span>
+          <span class="gauge-unit">% · Optimal: 40-60%</span>
+          <div class="gauge-bar-wrap"><div class="gauge-bar" style="width:35%;background:linear-gradient(90deg,var(--amber),var(--gold))"></div></div>
+          <span class="tag tag-amber">ATTENTION</span>
+        </div>
+        <div class="gauge-card">
+          <span class="gauge-icon">☀️</span>
+          <span class="gauge-label">Luminosité</span>
+          <span class="gauge-val">850</span>
+          <span class="gauge-unit">lux / 1200 max</span>
+          <div class="gauge-bar-wrap"><div class="gauge-bar" style="width:71%;background:linear-gradient(90deg,var(--sage),var(--mint))"></div></div>
+          <span class="tag tag-green">OPTIMAL</span>
+        </div>
+        <div class="chart-placeholder">
+          <h4>📈 Évolution Température (12h — 14h30)</h4>
+          <svg class="chart-svg" viewBox="0 0 300 100" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#52b788" stop-opacity="0.3"/>
+                <stop offset="100%" stop-color="#52b788" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path d="M0,70 C30,65 60,45 90,35 C120,25 150,60 180,50 C210,40 240,30 300,20" fill="url(#cg)" stroke="none"/>
+            <path d="M0,70 C30,65 60,45 90,35 C120,25 150,60 180,50 C210,40 240,30 300,20" fill="none" stroke="#52b788" stroke-width="2"/>
+            <path d="M0,80 C30,78 60,70 90,60 C120,50 150,72 180,65 C210,58 240,50 300,42" fill="none" stroke="#c9a84c" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.6"/>
+            <text x="2" y="96" fill="#4a6355" font-size="7">12:00</text>
+            <text x="130" y="96" fill="#4a6355" font-size="7">13:15</text>
+            <text x="270" y="96" fill="#4a6355" font-size="7">14:30</text>
+            <circle cx="300" cy="20" r="4" fill="#52b788"/>
+            <circle cx="300" cy="42" r="3" fill="#c9a84c" opacity="0.7"/>
+            <text x="220" y="15" fill="#52b788" font-size="7">— Température</text>
+            <text x="220" y="25" fill="#c9a84c" font-size="7">-- Humidité</text>
+          </svg>
+        </div>
+      </div>
+      <div class="dash-features">
+        <div class="dash-feature"><span class="df-icon">🎯</span><div class="df-text"><span class="df-title">3 Jauges visuelles</span><span class="df-sub">Température, humidité sol, luminosité avec indicateurs couleur</span></div></div>
+        <div class="dash-feature"><span class="df-icon">📈</span><div class="df-text"><span class="df-title">Graphe d'évolution</span><span class="df-sub">Historique temporel des mesures pour analyse de tendances</span></div></div>
+        <div class="dash-feature"><span class="df-icon">⚡</span><div class="df-text"><span class="df-title">Mise à jour toutes les 5s</span><span class="df-sub">Synchronisé via WebSocket avec Node-RED Dashboard v2</span></div></div>
+        <div class="dash-feature"><span class="df-icon">🚦</span><div class="df-text"><span class="df-title">Indicateurs seuils</span><span class="df-sub">Couleurs rouge/orange/vert selon les valeurs critiques définies</span></div></div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">10 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 11 — JUSTIFICATIONS                 -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s11">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">🔬</div>
+        <div class="slide-title-text">Justification des <span>Choix Techniques</span></div>
+      </div>
+      <div class="comparison-table-wrap">
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>Critère</th>
+              <th class="th-good">Wi-Fi ✅</th>
+              <th class="th-bad">BLE ❌</th>
+              <th class="th-good">MQTT ✅</th>
+              <th class="th-bad">HTTP ❌</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Portée réseau</td><td class="cell-good">100 m+</td><td class="cell-bad">~10 m seulement</td><td>—</td><td>—</td></tr>
+            <tr><td>Connexion Internet directe</td><td class="cell-good">✅ Natif</td><td class="cell-bad">❌ Non</td><td>—</td><td>—</td></tr>
+            <tr><td>Architecture</td><td>—</td><td>—</td><td class="cell-good">Pub/Sub asynchrone</td><td class="cell-bad">Req/Resp synchrone</td></tr>
+            <tr><td>Poids du protocole</td><td>—</td><td>—</td><td class="cell-good">2 octets overhead</td><td class="cell-bad">Verbose (headers HTTP)</td></tr>
+            <tr><td>Adapté envoi 5s</td><td>—</td><td>—</td><td class="cell-good">✅ Optimal</td><td class="cell-bad">❌ Trop lourd</td></tr>
+            <tr><td>Adapté IoT embarqué</td><td class="cell-good">✅ Oui</td><td class="cell-bad">❌ Limité</td><td class="cell-good">✅ Natif IoT</td><td class="cell-bad">❌ Web/REST</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="justif-cards">
+        <div class="justif-card">
+          <h4>🔴 Pourquoi Node-RED ?</h4>
+          <div class="justif-row"><span class="j-label">Node-RED</span><span class="j-val good">Interface visuelle, flux IoT natif, prototype rapide, pas de backend</span></div>
+          <div class="justif-row"><span class="j-label">Backend custom</span><span class="j-val bad">Plus long à coder, pas d'UI intégrée, maintenance complexe</span></div>
+          <div class="justif-row"><span class="j-label">Grafana</span><span class="j-val bad">Complexe, nécessite base de données séparée (InfluxDB)</span></div>
+        </div>
+        <div class="justif-card">
+          <h4>☁️ Pourquoi HiveMQ Cloud ?</h4>
+          <div class="justif-row"><span class="j-label">HiveMQ</span><span class="j-val good">Gratuit, stable, MQTT 3.1 & 5.0, 0 installation serveur requis</span></div>
+          <div class="justif-row"><span class="j-label">Mosquitto local</span><span class="j-val bad">Nécessite serveur propre, IP publique, config réseau</span></div>
+          <div class="justif-row"><span class="j-label">AWS IoT Core</span><span class="j-val bad">Payant, complexe pour un prototype académique</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">11 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 12 — DEEP SLEEP                     -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s12">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">🔋</div>
+        <div class="slide-title-text">Optimisation <span>Énergétique</span> — Deep Sleep ESP32</div>
+      </div>
+      <div class="sleep-timeline-wrap">
+        <div class="sleep-timeline-label">⏱ CYCLE COMPLET : 30 SECONDES</div>
+        <div class="sleep-timeline">
+          <div class="t-phase t-wake"><span class="p-label">RÉVEIL</span><span class="p-dur">~0.2s</span></div>
+          <div class="t-phase t-sense"><span class="p-label">LECTURE</span><span class="p-dur">~1s</span></div>
+          <div class="t-phase t-send"><span class="p-label">ENVOI</span><span class="p-dur">~0.8s</span></div>
+          <div class="t-phase t-sleep"><span class="p-label">💤 DEEP SLEEP — 28 secondes</span><span class="p-dur">consommation ≈ 10 µA</span></div>
+        </div>
+      </div>
+      <div class="energy-kpis">
+        <div class="energy-kpi">
+          <div class="e-top" style="background:var(--red)"></div>
+          <span class="e-val" style="color:var(--red)">240 mA</span>
+          <span class="e-label">Consommation en mode actif (Wi-Fi + capteurs)</span>
+        </div>
+        <div class="energy-kpi">
+          <div class="e-top" style="background:var(--sage)"></div>
+          <span class="e-val" style="color:var(--sage)">10 µA</span>
+          <span class="e-label">Consommation en Deep Sleep (24 000× moins)</span>
+        </div>
+        <div class="energy-kpi" style="border-color:rgba(201,168,76,0.3)">
+          <div class="e-top" style="background:var(--gold)"></div>
+          <span class="e-val" style="color:var(--gold)">95%</span>
+          <span class="e-label">Réduction de la consommation globale par cycle</span>
+        </div>
+        <div class="energy-kpi">
+          <div class="e-top" style="background:var(--mint)"></div>
+          <span class="e-val" style="color:var(--mint)">~6 mois</span>
+          <span class="e-label">Autonomie estimée sur batterie 1000 mAh</span>
+        </div>
+      </div>
+      <div class="formula-box">
+        <span class="f-label">📐 Calcul</span>
+        <code>
+          Actif : 240 mA × 2s = 480 mAs &nbsp;|&nbsp;
+          Sleep : 0.01 mA × 28s = 0.28 mAs &nbsp;|&nbsp;
+          Sans sleep : 240 × 30 = 7200 mAs &nbsp;|&nbsp;
+          <span style="color:var(--gold)">Économie : (7200 - 480.28) / 7200 ≈ 93.3%</span>
+        </code>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">12 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 13 — RÉSULTATS                      -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s13">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">✅</div>
+        <div class="slide-title-text">Résultats <span>Obtenus</span> — Démonstration</div>
+      </div>
+      <div class="results-kpis">
+        <div class="result-kpi"><div class="rk-val">✅</div><div class="rk-label">Simulation Wokwi<br>100% fonctionnelle</div></div>
+        <div class="result-kpi"><div class="rk-val">5s</div><div class="rk-label">Fréquence d'envoi<br>données MQTT</div></div>
+        <div class="result-kpi"><div class="rk-val">&lt;1s</div><div class="rk-label">Latence alerte<br>Telegram reçue</div></div>
+        <div class="result-kpi"><div class="rk-val">24/7</div><div class="rk-label">Surveillance<br>automatique continue</div></div>
+      </div>
+      <div class="screenshots-row">
+        <div class="screenshot-card">
+          <div class="sc-header"><span>🖥️</span> Simulation Wokwi</div>
+          <div class="sc-body"><p>[ Insérer ici le screenshot de la simulation Wokwi avec l'ESP32 et les capteurs connectés ]</p></div>
+        </div>
+        <div class="screenshot-card">
+          <div class="sc-header"><span>📱</span> Message Telegram reçu</div>
+          <div class="sc-body"><p>[ Insérer ici le screenshot du message Telegram avec les valeurs et les niveaux de danger ]</p></div>
+        </div>
+        <div class="screenshot-card">
+          <div class="sc-header"><span>📊</span> Dashboard en fonctionnement</div>
+          <div class="sc-body"><p>[ Insérer ici le screenshot du dashboard Node-RED avec les jauges et le graphe en temps réel ]</p></div>
+        </div>
+      </div>
+      <div style="padding:0 2.5rem 0.5rem;flex-shrink:0">
+        <div style="background:rgba(45,106,79,0.1);border:1px solid rgba(82,183,136,0.2);border-radius:8px;padding:0.6rem 1rem;font-size:0.72rem;color:var(--mint);text-align:center">
+          ✅ Tous les objectifs atteints : surveillance automatique · irrigation intelligente · alertes instantanées · dashboard temps réel
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">13 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 14 — LIMITES                        -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s14">
+  <div class="slide-inner">
+    <div class="content-area">
+      <div class="slide-header">
+        <div class="icon-wrap">⚠️</div>
+        <div class="slide-title-text">Limites Actuelles & <span>Améliorations Futures</span></div>
+      </div>
+      <div class="limits-layout">
+        <div class="limits-panel bad">
+          <div class="panel-header bad"><span>⛔</span> Limites Actuelles</div>
+          <div class="panel-body">
+            <div class="limit-item"><div class="l-title"><span>🖥️</span> Simulation uniquement</div><div class="l-desc">Prototype Wokwi — pas encore de déploiement physique en serre réelle</div></div>
+            <div class="limit-item"><div class="l-title"><span>☁️</span> Broker public partagé</div><div class="l-desc">HiveMQ public — confidentialité des données non garantie</div></div>
+            <div class="limit-item"><div class="l-title"><span>🔓</span> Pas de chiffrement TLS</div><div class="l-desc">Données MQTT transitent en clair — vulnérable aux écoutes</div></div>
+            <div class="limit-item"><div class="l-title"><span>🗄️</span> Pas de base de données</div><div class="l-desc">Historique non persistant — perdu au redémarrage Node-RED</div></div>
+            <div class="limit-item"><div class="l-title"><span>📶</span> Dépendance Wi-Fi</div><div class="l-desc">Zone de couverture limitée — pas adapté aux grandes exploitations</div></div>
+          </div>
+        </div>
+        <div class="limits-panel good">
+          <div class="panel-header good"><span>🚀</span> Améliorations Futures</div>
+          <div class="panel-body">
+            <div class="limit-item"><div class="l-title"><span>📡</span> LoRa / LoRaWAN</div><div class="l-desc">Couverture longue portée 10 km sans Wi-Fi — parfait pour grandes serres</div></div>
+            <div class="limit-item"><div class="l-title"><span>🗄️</span> Base de données InfluxDB</div><div class="l-desc">Historique persistant + visualisation avancée via Grafana</div></div>
+            <div class="limit-item"><div class="l-title"><span>🤖</span> ML Prédictif</div><div class="l-desc">TensorFlow Lite sur ESP32 pour anticiper pannes et besoins d'arrosage</div></div>
+            <div class="limit-item"><div class="l-title"><span>☀️</span> Panneau solaire + batterie</div><div class="l-desc">Alimentation autonome et durable — zéro dépendance au réseau électrique</div></div>
+            <div class="limit-item"><div class="l-title"><span>🔒</span> Chiffrement TLS/SSL</div><div class="l-desc">Sécurisation des communications MQTT + authentification certificats</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">14 / 15</span></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- SLIDE 15 — CONCLUSION                     -->
+<!-- ══════════════════════════════════════════ -->
+<div class="slide" id="s15">
+  <div class="leaf-bg" style="font-size:45vmin;opacity:0.03;top:auto;bottom:-5vh;right:-5vw">🍃</div>
+  <div class="conc-inner">
+    <div class="conc-eyebrow">Conclusion</div>
+    <p class="conc-quote">
+      « L'IoT transforme l'agriculture de subsistance en<br>
+      <span>agriculture intelligente, durable et connectée</span> »
+    </p>
+    <div class="summary-grid">
+      <div class="summary-item">
+        <span class="si-icon">🌱</span>
+        <div class="si-text">
+          <span class="si-title">Système complet implémenté</span>
+          <span class="si-sub">De la lecture capteur à l'alerte utilisateur, en passant par l'automatisation de l'irrigation</span>
+        </div>
+      </div>
+      <div class="summary-item">
+        <span class="si-icon">⚡</span>
+        <div class="si-text">
+          <span class="si-title">Architecture IoT moderne</span>
+          <span class="si-sub">ESP32 + MQTT + Node-RED + HiveMQ + Telegram = stack industriellement applicable</span>
+        </div>
+      </div>
+      <div class="summary-item">
+        <span class="si-icon">📊</span>
+        <div class="si-text">
+          <span class="si-title">Résultats probants</span>
+          <span class="si-sub">Irrigation automatique · Alertes en &lt; 1s · Dashboard temps réel opérationnel</span>
+        </div>
+      </div>
+      <div class="summary-item">
+        <span class="si-icon">🔋</span>
+        <div class="si-text">
+          <span class="si-title">Optimisation énergétique</span>
+          <span class="si-sub">Deep Sleep réduit la consommation de 93% · Autonomie ~6 mois sur 1000 mAh</span>
+        </div>
+      </div>
+    </div>
+    <p class="thanks">Merci pour votre attention — Questions & Discussion</p>
+  </div>
+  <div class="slide-footer"><span>Serre Intelligente — IoT</span><span>Soulaymane SABBAH & Rim ELOUEDRHIRI</span><span class="footer-num mono">15 / 15</span></div>
+</div>
+
+<!-- ══ NAVIGATION ══ -->
+<div id="nav">
+  <button onclick="go(-1)" title="Précédent">◀</button>
+  <div id="nav-dots"></div>
+  <div id="slide-counter">1 / 15</div>
+  <button onclick="go(1)" title="Suivant">▶</button>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  let current = 0;
+
+  // Build dots
+  const dotsContainer = document.getElementById('nav-dots');
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.onclick = () => goTo(i);
+    dotsContainer.appendChild(d);
+  });
+
+  function goTo(n) {
+    if (n < 0 || n >= total) return;
+    slides[current].classList.remove('active');
+    slides[current].classList.add('out');
+    setTimeout(() => slides[current].classList.remove('out'), 700);
+    current = n;
+    slides[current].classList.add('active');
+
+    // Update dots
+    document.querySelectorAll('.dot').forEach((d, i) => {
+      d.classList.toggle('active', i === current);
+    });
+
+    // Progress bar
+    document.getElementById('progress').style.width = ((current + 1) / total * 100) + '%';
+
+    // Counter
+    document.getElementById('slide-counter').textContent = (current + 1) + ' / ' + total;
+  }
+
+  function go(dir) { goTo(current + dir); }
+
+  // Init
+  slides[0].classList.add('active');
+  document.getElementById('progress').style.width = (1 / total * 100) + '%';
+
+  // Keyboard
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+    if (e.key === 'Home') goTo(0);
+    if (e.key === 'End') goTo(total - 1);
+  });
+
+  // Touch/swipe
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+  });
+</script>
+</body>
+</html>
